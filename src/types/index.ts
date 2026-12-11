@@ -712,3 +712,38 @@ export interface QuickReply {
   created_at: string;
   updated_at: string;
 }
+
+// ============================================================
+// WhatsApp voice calls (migration 061)
+// ============================================================
+
+export type WhatsAppCallDirection = "inbound" | "outbound";
+
+export type WhatsAppCallStatus =
+  | "ringing"
+  | "connecting"
+  | "in_progress"
+  | "completed"
+  | "missed"
+  | "rejected"
+  | "failed";
+
+export interface WhatsAppCall {
+  id: string;
+  account_id: string;
+  conversation_id: string | null;
+  contact_id: string | null;
+  wa_call_id: string;
+  direction: WhatsAppCallDirection;
+  status: WhatsAppCallStatus;
+  sdp_offer: string | null;
+  sdp_answer: string | null;
+  handled_by: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+  duration_seconds: number | null;
+  failure_code: number | null;
+  failure_message: string | null;
+  created_at: string;
+  updated_at: string;
+}

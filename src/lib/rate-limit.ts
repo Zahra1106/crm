@@ -149,6 +149,10 @@ export const RATE_LIMITS = {
    *  fidget with reactions and a single "swap" is actually two calls
    *  (remove + add) under the hood. */
   react: { limit: 120, windowMs: 60_000 },
+  /** Voice-call signaling (dial, answer, hang up, permission request).
+   *  A single call is ~3–4 requests; 30/min is far above what a human
+   *  agent can produce and still bounds a script in a loop. */
+  calls: { limit: 30, windowMs: 60_000 },
   /** Invitation peek (public, per-IP). 30/min lets a forwarded link
    *  retry a handful of times under flaky connectivity without
    *  enabling brute-force token enumeration. With 256-bit tokens the

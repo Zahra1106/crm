@@ -32,6 +32,10 @@ import {
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook'
 import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync'
+import {
+  handleCallsWebhookChange,
+  type CallsWebhookValue,
+} from '@/lib/whatsapp/calls-webhook'
 
 // The `after()` callback in POST runs within this route's max duration.
 // Inbound processing can fan out to per-media Meta verification calls, so
@@ -83,9 +87,19 @@ interface WhatsAppMessage {
    * to advance the per-contact run.
    */
   interactive?: {
-    type: 'button_reply' | 'list_reply'
+    type: 'button_reply' | 'list_reply' | 'call_permission_reply'
     button_reply?: { id: string; title: string }
     list_reply?: { id: string; title: string; description?: string }
+    /**
+     * The customer's answer to a call-permission request (or a change
+     * made from the business profile). `accept` lets us call them back.
+     */
+    call_permission_reply?: {
+      response?: 'accept' | 'reject'
+      is_permanent?: boolean
+      expiration_timestamp?: string
+      response_source?: 'user_action' | 'automatic'
+    }
   }
   /**
    * Set when the customer taps a QUICK_REPLY button on a *template*
@@ -317,6 +331,36 @@ function metaTimestampToIso(timestamp: string): string | null {
   return Number.isFinite(seconds) ? new Date(seconds * 1000).toISOString() : null
 }
 
+/**
+ * Contact + conversation for the person on a call. Shares the exact
+ * resolvers inbound messages use, so a customer who calls and a customer
+ * who writes land in the same thread.
+ */
+async function resolveCallThread(
+  accountId: string,
+  configOwnerUserId: string,
+  identity: WaIdentity,
+): Promise<{ contactId: string; conversationId: string } | null> {
+  const contactOutcome = await findOrCreateContact(accountId, configOwnerUserId, identity)
+  if (!contactOutcome) return null
+  const convResult = await findOrCreateConversation(
+    accountId,
+    configOwnerUserId,
+    contactOutcome.contact.id,
+  )
+  if (!convResult) return null
+  if (convResult.created) {
+    await dispatchWebhookEvent(supabaseAdmin(), accountId, 'conversation.created', {
+      conversation_id: convResult.conversation.id,
+      contact_id: contactOutcome.contact.id,
+    })
+  }
+  return {
+    contactId: contactOutcome.contact.id,
+    conversationId: convResult.conversation.id,
+  }
+}
+
 async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
   if (!body.entry) return
 
@@ -330,6 +374,18 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
       // `entry.id` is the WABA id for template events — the handler
       // needs it to resolve the owning account when the template has
       // no local row yet (#534).
+      // Calling API events (`calls` field): an inbound call ringing, the
+      // SDP answer to a call we placed, status progress, and terminate.
+      // Their `value` has no messages[] at all, so they must not fall
+      // through to the messaging branches below.
+      if (change.field === 'calls') {
+        await handleCallsWebhookChange(change.value as unknown as CallsWebhookValue, {
+          admin: supabaseAdmin(),
+          resolveThread: resolveCallThread,
+        })
+        continue
+      }
+
       if (isTemplateWebhookField(change.field)) {
         await handleTemplateWebhookChange(
           {
@@ -1154,6 +1210,18 @@ async function parseMessageContent(
           ...empty,
           contentText: reply.title || reply.id,
           interactiveReplyId: reply.id,
+        }
+      }
+      const permission = message.interactive?.call_permission_reply
+      if (permission?.response) {
+        const accepted = permission.response === 'accept'
+        return {
+          ...empty,
+          contentText: accepted
+            ? permission.is_permanent
+              ? '📞 Allowed calls (permanent)'
+              : '📞 Allowed calls'
+            : '📞 Declined calls',
         }
       }
       return { ...empty, contentText: '[Interactive reply]' }

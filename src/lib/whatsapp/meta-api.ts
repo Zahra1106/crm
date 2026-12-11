@@ -1260,3 +1260,218 @@ export async function downloadMedia(
   const buffer = Buffer.from(await response.arrayBuffer())
   return { buffer, contentType }
 }
+
+// ============================================================
+// Calling API (voice)
+// ============================================================
+//
+// Meta's WhatsApp Business Calling API. Signaling is plain Graph calls
+// + webhooks; media is WebRTC and is handled entirely in the browser —
+// the server only ever relays SDP blobs.
+//
+// Docs: developers.facebook.com/documentation/business-messaging/whatsapp/calling
+
+export interface UpdateCallingSettingsArgs {
+  phoneNumberId: string
+  accessToken: string
+  enabled: boolean
+}
+
+/**
+ * Turn the Calling API on or off for a business phone number.
+ * `POST /<PHONE_NUMBER_ID>/settings`. Calling is OFF by default on a
+ * number; enabling it makes WhatsApp clients render the call button.
+ */
+export async function updateCallingSettings(
+  args: UpdateCallingSettingsArgs
+): Promise<void> {
+  const { phoneNumberId, accessToken, enabled } = args
+  const url = `${META_API_BASE}/${phoneNumberId}/settings`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      calling: {
+        status: enabled ? 'ENABLED' : 'DISABLED',
+        ...(enabled ? { call_icon_visibility: 'DEFAULT' } : {}),
+      },
+    }),
+  })
+  if (!response.ok) {
+    await throwMetaError(response, `Meta API error: ${response.status}`)
+  }
+}
+
+export interface MetaCallingSettings {
+  status?: string
+  call_icon_visibility?: string
+  callback_permission_status?: string
+  call_permission_mode?: string
+  restrictions?: {
+    restrictions_list?: Array<{
+      type?: string
+      reason?: string
+      expiration?: number
+    }>
+  }
+}
+
+export interface GetCallingSettingsArgs {
+  phoneNumberId: string
+  accessToken: string
+}
+
+/** `GET /<PHONE_NUMBER_ID>/settings` — the `calling` block, or null. */
+export async function getCallingSettings(
+  args: GetCallingSettingsArgs
+): Promise<MetaCallingSettings | null> {
+  const { phoneNumberId, accessToken } = args
+  const url = `${META_API_BASE}/${phoneNumberId}/settings`
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
+  if (!response.ok) {
+    await throwMetaError(response, `Meta API error: ${response.status}`)
+  }
+  const data = (await response.json()) as { calling?: MetaCallingSettings }
+  return data.calling ?? null
+}
+
+export interface InitiateCallArgs {
+  phoneNumberId: string
+  accessToken: string
+  /** Phone number, or a BSUID for a username-only contact. */
+  to: string
+  /** The browser's WebRTC offer (RFC 8866 SDP, ICE candidates included). */
+  sdpOffer: string
+  /** Echoed back on the terminate webhook — we pass our internal row id. */
+  bizOpaqueCallbackData?: string
+}
+
+/**
+ * Place a business-initiated call. Returns Meta's call id; the SDP
+ * answer arrives later on the `calls` webhook (`event: connect`).
+ * Error 138006 means the user has not granted call permission.
+ */
+export async function initiateCall(
+  args: InitiateCallArgs
+): Promise<{ callId: string }> {
+  const { phoneNumberId, accessToken, to, sdpOffer, bizOpaqueCallbackData } =
+    args
+  const url = `${META_API_BASE}/${phoneNumberId}/calls`
+  const target = isBusinessScopedUserId(to)
+    ? { recipient: to.trim() }
+    : { to }
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      ...target,
+      action: 'connect',
+      session: { sdp_type: 'offer', sdp: sdpOffer },
+      ...(bizOpaqueCallbackData
+        ? { biz_opaque_callback_data: bizOpaqueCallbackData.slice(0, 512) }
+        : {}),
+    }),
+  })
+  if (!response.ok) {
+    await throwMetaError(response, `Meta API error: ${response.status}`)
+  }
+  const data = (await response.json()) as {
+    calls?: Array<{ id?: string }>
+  }
+  const callId = data.calls?.[0]?.id
+  if (!callId) {
+    throw new Error('Meta did not return a call id')
+  }
+  return { callId }
+}
+
+export type CallAction = 'pre_accept' | 'accept' | 'reject' | 'terminate'
+
+export interface CallActionArgs {
+  phoneNumberId: string
+  accessToken: string
+  callId: string
+  action: CallAction
+  /** Required for `pre_accept` and `accept` — the browser's SDP answer. */
+  sdpAnswer?: string
+}
+
+/**
+ * Act on an existing call: pre-accept / accept an inbound call with the
+ * browser's SDP answer, reject it, or terminate a live one.
+ */
+export async function performCallAction(args: CallActionArgs): Promise<void> {
+  const { phoneNumberId, accessToken, callId, action, sdpAnswer } = args
+  const needsSdp = action === 'pre_accept' || action === 'accept'
+  if (needsSdp && !sdpAnswer) {
+    throw new Error(`The ${action} action needs an SDP answer`)
+  }
+  const url = `${META_API_BASE}/${phoneNumberId}/calls`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      call_id: callId,
+      action,
+      ...(needsSdp ? { session: { sdp_type: 'answer', sdp: sdpAnswer } } : {}),
+    }),
+  })
+  if (!response.ok) {
+    await throwMetaError(response, `Meta API error: ${response.status}`)
+  }
+}
+
+export interface SendCallPermissionRequestArgs {
+  phoneNumberId: string
+  accessToken: string
+  to: string
+  /** Optional context shown above the Allow / Not now buttons. */
+  bodyText?: string
+}
+
+/**
+ * Ask a customer for permission to call them. Free-form, so it only
+ * works inside the 24-hour customer service window; outside it Meta
+ * requires a call-permission template instead.
+ */
+export async function sendCallPermissionRequest(
+  args: SendCallPermissionRequestArgs
+): Promise<MetaSendResult> {
+  const { phoneNumberId, accessToken, to, bodyText } = args
+  const url = `${META_API_BASE}/${phoneNumberId}/messages`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      ...recipientFields(to),
+      type: 'interactive',
+      interactive: {
+        type: 'call_permission_request',
+        action: { name: 'call_permission_request' },
+        ...(bodyText ? { body: { text: bodyText } } : {}),
+      },
+    }),
+  })
+  if (!response.ok) {
+    await throwMetaError(response, `Meta API error: ${response.status}`)
+  }
+  const data = await response.json()
+  return { messageId: data.messages[0].id }
+}
