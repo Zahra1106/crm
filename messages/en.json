@@ -2982,6 +2982,67 @@
       "submitFailed": "Failed to submit template.",
       "metaApiStatus": "Meta API error: {status}",
       "syncFailed": "Failed to sync templates"
+    },
+    "calls": {
+      "badRequest": "That call request isn't valid.",
+      "contactNoPhone": "This contact has no phone number or WhatsApp ID to call.",
+      "notEnabled": "Calling isn't turned on for this WhatsApp number. An admin can enable it in Settings.",
+      "permissionRequired": "This customer hasn't allowed calls yet. Send a call permission request first.",
+      "saveFailed": "The call reached WhatsApp but couldn't be saved.",
+      "notFound": "Call not found.",
+      "alreadyEnded": "This call has already ended.",
+      "answeredByOther": "A teammate already answered this call.",
+      "permissionDefaultBody": "We'd like to call you to help with your request. Is that okay?"
+    }
+  },
+  "Calls": {
+    "incomingTitle": "Incoming WhatsApp call",
+    "unknownContact": "Unknown contact",
+    "statusRinging": "Ringing…",
+    "statusConnecting": "Connecting…",
+    "statusInCall": "On call · {duration}",
+    "statusEnded": "Call ended",
+    "answer": "Answer",
+    "decline": "Decline",
+    "hangUp": "Hang up",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "call": "Call",
+    "callContact": "Call {name}",
+    "callingDisabledHint": "Calling isn't turned on yet. An admin can enable it in Settings.",
+    "micDenied": "Microphone access is blocked. Allow the microphone in your browser, then try again.",
+    "micUnsupported": "This browser can't make calls. Use a current Chrome, Edge, Firefox or Safari over HTTPS.",
+    "callFailed": "The call couldn't connect.",
+    "alreadyOnCall": "Finish your current call before starting another.",
+    "answeredByOther": "A teammate already answered this call.",
+    "permissionTitle": "This customer hasn't allowed calls",
+    "permissionBody": "WhatsApp needs the customer's consent before you can call them. Send a request with Allow and Not now buttons.",
+    "sendPermission": "Send permission request",
+    "permissionSent": "Permission request sent.",
+    "permissionFailed": "Couldn't send the permission request.",
+    "dismiss": "Close",
+    "log": {
+      "inbound": "Incoming call · {duration}",
+      "outbound": "Outgoing call · {duration}",
+      "missed": "Missed call",
+      "noAnswer": "No answer",
+      "declinedByYou": "Call declined",
+      "declinedByCustomer": "Call declined by customer",
+      "failed": "Call failed",
+      "ringing": "Ringing…",
+      "inProgress": "Call in progress"
+    },
+    "settings": {
+      "title": "Voice calls",
+      "description": "Let your team answer and place WhatsApp voice calls from the inbox. Calls use your WhatsApp Business number and need a microphone.",
+      "toggle": "Enable calling",
+      "turnedOn": "Calling turned on.",
+      "turnedOff": "Calling turned off.",
+      "error": "Couldn't update calling.",
+      "loadError": "Couldn't load the calling setting.",
+      "requirements": "Meta can require a daily messaging limit of at least 2,000 customers before calling works on a number (test numbers are exempt). Customers can call you freely; calling a customer needs their permission.",
+      "adminOnly": "Only an admin can change this.",
+      "notConfigured": "Connect your WhatsApp number first."
     }
   }
 }

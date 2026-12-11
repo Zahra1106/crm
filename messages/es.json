@@ -2982,6 +2982,67 @@
       "submitFailed": "Error al enviar la plantilla.",
       "metaApiStatus": "Error de la API de Meta: {status}",
       "syncFailed": "Error al sincronizar las plantillas"
+    },
+    "calls": {
+      "badRequest": "Esa solicitud de llamada no es válida.",
+      "contactNoPhone": "Este contacto no tiene número de teléfono ni ID de WhatsApp para llamar.",
+      "notEnabled": "Las llamadas no están activadas para este número de WhatsApp. Un administrador puede activarlas en Ajustes.",
+      "permissionRequired": "Este cliente aún no ha permitido llamadas. Envía primero una solicitud de permiso de llamada.",
+      "saveFailed": "La llamada llegó a WhatsApp pero no se pudo guardar.",
+      "notFound": "Llamada no encontrada.",
+      "alreadyEnded": "Esta llamada ya terminó.",
+      "answeredByOther": "Un compañero ya contestó esta llamada.",
+      "permissionDefaultBody": "Nos gustaría llamarte para ayudarte con tu solicitud. ¿Te parece bien?"
+    }
+  },
+  "Calls": {
+    "incomingTitle": "Llamada entrante de WhatsApp",
+    "unknownContact": "Contacto desconocido",
+    "statusRinging": "Sonando…",
+    "statusConnecting": "Conectando…",
+    "statusInCall": "En llamada · {duration}",
+    "statusEnded": "Llamada finalizada",
+    "answer": "Contestar",
+    "decline": "Rechazar",
+    "hangUp": "Colgar",
+    "mute": "Silenciar",
+    "unmute": "Activar micrófono",
+    "call": "Llamar",
+    "callContact": "Llamar a {name}",
+    "callingDisabledHint": "Las llamadas aún no están activadas. Un administrador puede activarlas en Ajustes.",
+    "micDenied": "El acceso al micrófono está bloqueado. Permite el micrófono en tu navegador e inténtalo de nuevo.",
+    "micUnsupported": "Este navegador no puede hacer llamadas. Usa una versión actual de Chrome, Edge, Firefox o Safari con HTTPS.",
+    "callFailed": "No se pudo conectar la llamada.",
+    "alreadyOnCall": "Termina tu llamada actual antes de iniciar otra.",
+    "answeredByOther": "Un compañero ya contestó esta llamada.",
+    "permissionTitle": "Este cliente no ha permitido llamadas",
+    "permissionBody": "WhatsApp necesita el consentimiento del cliente antes de que puedas llamarlo. Envía una solicitud con los botones Permitir y Ahora no.",
+    "sendPermission": "Enviar solicitud de permiso",
+    "permissionSent": "Solicitud de permiso enviada.",
+    "permissionFailed": "No se pudo enviar la solicitud de permiso.",
+    "dismiss": "Cerrar",
+    "log": {
+      "inbound": "Llamada entrante · {duration}",
+      "outbound": "Llamada saliente · {duration}",
+      "missed": "Llamada perdida",
+      "noAnswer": "Sin respuesta",
+      "declinedByYou": "Llamada rechazada",
+      "declinedByCustomer": "Llamada rechazada por el cliente",
+      "failed": "La llamada falló",
+      "ringing": "Sonando…",
+      "inProgress": "Llamada en curso"
+    },
+    "settings": {
+      "title": "Llamadas de voz",
+      "description": "Permite que tu equipo conteste y haga llamadas de voz de WhatsApp desde la bandeja. Las llamadas usan tu número de WhatsApp Business y necesitan un micrófono.",
+      "toggle": "Activar llamadas",
+      "turnedOn": "Llamadas activadas.",
+      "turnedOff": "Llamadas desactivadas.",
+      "error": "No se pudo actualizar las llamadas.",
+      "loadError": "No se pudo cargar el ajuste de llamadas.",
+      "requirements": "Meta puede exigir un límite diario de mensajes de al menos 2.000 clientes para que las llamadas funcionen en un número (los números de prueba están exentos). Los clientes pueden llamarte libremente; llamar a un cliente requiere su permiso.",
+      "adminOnly": "Solo un administrador puede cambiar esto.",
+      "notConfigured": "Conecta primero tu número de WhatsApp."
     }
   }
 }

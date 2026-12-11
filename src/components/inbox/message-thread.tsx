@@ -16,6 +16,7 @@ import type {
   MessageTemplate,
   Profile,
   InteractiveMessagePayload,
+  WhatsAppCall,
 } from "@/types";
 import {
   MessageSquare,
@@ -50,6 +51,8 @@ import {
 } from "./message-composer";
 import { deleteAccountMedia } from "@/lib/storage/upload-media";
 import { TemplatePicker } from "./template-picker";
+import { CallButton } from "@/components/calls/call-button";
+import { CallLogBubble, useConversationCalls } from "@/components/calls/call-log";
 import { AiThreadBanner } from "./ai-thread-banner";
 import { buildReplyPreview } from "./reply-quote";
 import {
@@ -136,17 +139,46 @@ function formatDateSeparator(dateStr: string, t: ReturnType<typeof useTranslatio
   return date.toLocaleDateString(locale, { month: "long", day: "numeric", year: "numeric" });
 }
 
-function groupMessagesByDate(messages: Message[]) {
-  const groups: { date: string; messages: Message[] }[] = [];
+/** One entry of the thread: a chat message or a voice call. */
+type TimelineItem =
+  | { kind: "message"; created_at: string; message: Message }
+  | { kind: "call"; created_at: string; call: WhatsAppCall };
+
+function buildTimeline(messages: Message[], calls: WhatsAppCall[]): TimelineItem[] {
+  const items: TimelineItem[] = [
+    ...messages.map((message): TimelineItem => ({
+      kind: "message",
+      created_at: message.created_at,
+      message,
+    })),
+    ...calls.map((call): TimelineItem => ({
+      kind: "call",
+      created_at: call.created_at,
+      call,
+    })),
+  ];
+  // Stable: messages keep their order among themselves, calls slot in by time.
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const diff =
+        new Date(a.item.created_at).getTime() - new Date(b.item.created_at).getTime();
+      return diff !== 0 ? diff : a.index - b.index;
+    })
+    .map(({ item }) => item);
+}
+
+function groupTimelineByDate(items: TimelineItem[]) {
+  const groups: { date: string; items: TimelineItem[] }[] = [];
   let currentDate = "";
 
-  for (const msg of messages) {
-    const day = format(new Date(msg.created_at), "yyyy-MM-dd");
+  for (const item of items) {
+    const day = format(new Date(item.created_at), "yyyy-MM-dd");
     if (day !== currentDate) {
       currentDate = day;
-      groups.push({ date: msg.created_at, messages: [msg] });
+      groups.push({ date: item.created_at, items: [item] });
     } else {
-      groups[groups.length - 1].messages.push(msg);
+      groups[groups.length - 1].items.push(item);
     }
   }
 
@@ -194,6 +226,7 @@ export function MessageThread({
 
   const { user } = useAuth();
   const { getPresence, getRow, now } = usePresence();
+  const calls = useConversationCalls(conversation?.id ?? null);
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
@@ -991,7 +1024,7 @@ export function MessageThread({
   }
 
   const displayName = contact.name || contactHandle(contact);
-  const messageGroups = groupMessagesByDate(messages);
+  const messageGroups = groupTimelineByDate(buildTimeline(messages, calls));
   const currentStatus = STATUS_OPTIONS.find(
     (s) => s.value === conversation.status
   );
@@ -1077,6 +1110,9 @@ export function MessageThread({
               )}
             </button>
           )}
+
+          {/* Voice call — dials the customer over WhatsApp. */}
+          <CallButton conversationId={conversation.id} contactName={displayName} />
 
           {/* Manual refresh — forces a refetch of the messages + the
               conversation list (the parent bumps its resyncToken). Useful
@@ -1198,7 +1234,7 @@ export function MessageThread({
           <div className="flex items-center justify-center py-12">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           </div>
-        ) : messages.length === 0 ? (
+        ) : messages.length === 0 && calls.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
             <p className="text-sm text-muted-foreground">{t("noMessagesYet")}</p>
             <p className="text-xs text-muted-foreground">
@@ -1229,7 +1265,11 @@ export function MessageThread({
                 </div>
                 {/* Messages */}
                 <div className="space-y-2">
-                  {group.messages.map((msg) => {
+                  {group.items.map((item) => {
+                    if (item.kind === "call") {
+                      return <CallLogBubble key={`call-${item.call.id}`} call={item.call} />;
+                    }
+                    const msg = item.message;
                     const parent = msg.reply_to_message_id
                       ? messagesById.get(msg.reply_to_message_id)
                       : null;
